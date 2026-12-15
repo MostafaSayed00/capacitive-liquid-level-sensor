@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>Non-Contact Capacitive Liquid Level Sensor — 3D Demo</title>
+<style>
+  :root{
+    --ink:#e9f2ff; --muted:#9db2cf; --line:rgba(140,190,255,.22);
+    --panel:rgba(10,17,29,.74); --accent:#5ab0ff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; overflow:hidden; color:var(--ink);
+    background:
+      radial-gradient(120% 80% at 68% 2%, #26425f 0%, #17253c 36%, #0b1220 70%, #06090f 100%);
+    font-family:"Segoe UI",system-ui,-apple-system,"Noto Kufi Arabic","Cairo",Tahoma,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+  }
+  #scene{position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none;}
+
+  .hud{position:fixed; z-index:5}
+  .title{top:max(14px,env(safe-area-inset-top)); left:16px; max-width:min(52vw,560px); pointer-events:none}
+  .title .kicker{font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); opacity:.9}
+  .title h1{margin:6px 0 4px; font-size:clamp(14px,1.55vw,20px); line-height:1.25; font-weight:650; letter-spacing:.01em}
+  .title .sub{font-size:11.5px; color:var(--muted)}
+
+  .panel{
+    top:max(14px,env(safe-area-inset-top)); right:16px; width:min(352px,33vw);
+    background:var(--panel); border:1px solid var(--line); border-radius:16px;
+    backdrop-filter:blur(16px) saturate(130%); -webkit-backdrop-filter:blur(16px) saturate(130%);
+    box-shadow:0 20px 50px rgba(0,0,0,.45); overflow:hidden;
+  }
+  .panel-toggle{
+    width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px;
+    background:transparent; border:0; color:var(--ink); font:inherit; font-size:13px; font-weight:650;
+    padding:11px 14px; cursor:pointer; text-align:right;
+  }
+  .panel-toggle .chev{font-size:10px; color:var(--muted); transition:transform .25s}
+  .panel.closed .chev{transform:rotate(-90deg)}
+  .panel-body{padding:0 13px 12px; max-height:min(44vh,360px); overflow:auto}
+  .panel.closed .panel-body{display:none}
+  .panel h2{margin:2px 0 8px; font-size:13.5px; font-weight:650; color:#cfe4ff}
+  .panel p{margin:0 0 9px; font-size:12.6px; line-height:1.75; color:#cfdcee}
+  .panel p b{color:#fff; font-weight:650}
+  .panel .en{direction:ltr; unicode-bidi:isolate; font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-size:11.8px; color:#a9d6ff}
+  .panel .note{font-size:11.2px; color:var(--muted); line-height:1.6; border-top:1px dashed rgba(140,190,255,.18); padding-top:8px; margin-top:2px}
+  .flow{width:100%; height:auto; display:block; margin:4px 0 10px; direction:ltr}
+
+  .controls{
+    left:50%; transform:translateX(-50%); bottom:max(14px,env(safe-area-inset-bottom));
+    width:min(780px, calc(100% - 20px));
+    background:var(--panel); border:1px solid var(--line); border-radius:16px;
+    backdrop-filter:blur(16px) saturate(130%); -webkit-backdrop-filter:blur(16px) saturate(130%);
+    box-shadow:0 20px 50px rgba(0,0,0,.5); padding:11px 13px;
+    display:flex; flex-direction:column; gap:9px;
+  }
+  .readouts{display:flex; gap:7px; flex-wrap:wrap; align-items:center; justify-content:center}
+  .ro{display:flex; align-items:center; gap:6px; font-size:12px; padding:4px 9px; border-radius:9px;
+      background:rgba(255,255,255,.045); border:1px solid rgba(255,255,255,.07)}
+  .ro .k{color:var(--muted); font-size:11.5px}
+  .ro .v{font-weight:650; color:#e6f4ff; font-variant-numeric:tabular-nums; direction:ltr; font-size:12px}
+  .ro .v.on{color:#8bffc0}
+  .dot{width:8px; height:8px; border-radius:50%; background:#33465f; transition:background .18s, box-shadow .18s}
+  .dot.on1{background:#35e07a; box-shadow:0 0 9px #35e07a, 0 0 20px rgba(53,224,122,.55)}
+  .dot.on2{background:#ffb02e; box-shadow:0 0 9px #ffb02e, 0 0 20px rgba(255,176,46,.55)}
+
+  .slider-row{display:flex; align-items:center; gap:10px}
+  .slabel{font-size:11px; color:var(--muted); white-space:nowrap; direction:ltr}
+  input[type=range]{
+    flex:1; min-width:80px; -webkit-appearance:none; appearance:none; height:6px; border-radius:99px;
+    background:linear-gradient(90deg,#3fa7e0 0%,#3fa7e0 var(--p,35%), rgba(255,255,255,.13) var(--p,35%), rgba(255,255,255,.13) 100%);
+    outline:none; cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:19px; height:19px; border-radius:50%; background:#eaf6ff;
+    border:2px solid #4aa3e8; box-shadow:0 2px 8px rgba(0,0,0,.55); cursor:pointer;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:17px; height:17px; border-radius:50%; background:#eaf6ff; border:2px solid #4aa3e8; cursor:pointer;
+  }
+  .btn{
+    font:inherit; font-size:12px; font-weight:600; color:#dcecff; background:rgba(255,255,255,.06);
+    border:1px solid rgba(140,190,255,.24); border-radius:10px; padding:8px 12px; cursor:pointer;
+    white-space:nowrap; transition:background .15s, border-color .15s, transform .06s;
+  }
+  .btn:hover{background:rgba(120,180,255,.16)}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:linear-gradient(180deg,rgba(90,176,255,.32),rgba(60,130,220,.26)); border-color:rgba(120,190,255,.45); color:#eaf6ff}
+
+  #loader{
+    position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center;
+    flex-direction:column; gap:12px; background:#0b1220; color:var(--muted); font-size:13px;
+    transition:opacity .45s ease;
+  }
+  #loader.hide{opacity:0; pointer-events:none}
+  .spinner{width:26px; height:26px; border-radius:50%; border:2px solid rgba(120,180,255,.25); border-top-color:#5ab0ff; animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #fallback{
+    position:fixed; z-index:30; left:50%; top:50%; transform:translate(-50%,-50%);
+    display:none; max-width:min(420px,86vw); padding:18px 20px; border-radius:14px;
+    background:#131f33; border:1px solid var(--line); color:#dbe8fa; font-size:13px; line-height:1.8; text-align:center;
+  }
+  #fallback.show{display:block}
+
+  .chart-panel{
+    left:16px; bottom:max(14px,env(safe-area-inset-bottom));
+    width:252px; padding:9px 11px 6px;
+    background:var(--panel); border:1px solid var(--line); border-radius:14px;
+    backdrop-filter:blur(16px) saturate(130%); -webkit-backdrop-filter:blur(16px) saturate(130%);
+    box-shadow:0 18px 44px rgba(0,0,0,.45);
+  }
+  .chart-head{display:flex; align-items:center; justify-content:space-between; gap:8px;
+    font-size:10.5px; color:var(--muted); margin-bottom:3px; direction:ltr}
+  .chart-head b{color:#cfe4ff; font-weight:600; letter-spacing:.04em}
+  .legend{display:flex; gap:8px}
+  .legend span{display:flex; align-items:center; gap:4px}
+  .legend i{width:7px; height:7px; border-radius:2px; display:inline-block}
+  #chart{width:100%; height:92px; display:block}
+
+  .present{
+    left:50%; transform:translateX(-50%); bottom:max(18px,env(safe-area-inset-bottom));
+    width:min(760px, calc(100% - 24px)); padding:13px 18px 15px;
+    background:rgba(9,15,26,.84); border:1px solid var(--line); border-radius:15px;
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    box-shadow:0 22px 50px rgba(0,0,0,.5);
+    opacity:0; pointer-events:none; transition:opacity .5s ease; text-align:center;
+  }
+  .present.show{opacity:1; pointer-events:auto}
+  .present .step{font-size:10.5px; letter-spacing:.16em; color:var(--accent); margin-bottom:6px; direction:ltr}
+  .present .line{font-size:15px; line-height:1.65; color:#eaf3ff; min-height:3.3em; display:flex; align-items:center; justify-content:center; transition:opacity .3s ease}
+  .present .bar{height:3px; border-radius:99px; background:rgba(255,255,255,.12); margin-top:10px; overflow:hidden}
+  .present .bar i{display:block; height:100%; width:0%; background:linear-gradient(90deg,#5ab0ff,#35e07a); transition:width .35s linear}
+  .present .close{position:absolute; top:8px; left:10px; background:transparent; border:0; color:#8fa6c4; font:inherit; font-size:11px; cursor:pointer; padding:4px}
+  .controls, .panel, .chart-panel{transition:opacity .4s ease}
+  body.presenting .controls, body.presenting .panel, body.presenting .chart-panel{opacity:0; pointer-events:none}
+
+  @media (max-width:900px){
+    .title{max-width:calc(100% - 32px)}
+    .title .sub{display:none}
+    .title h1{font-size:14px}
+    .panel{top:auto; right:8px; left:8px; width:auto; bottom:calc(max(14px,env(safe-area-inset-bottom)) + 152px)}
+    .panel-body{max-height:26vh}
+    .controls{width:calc(100% - 16px); padding:9px 11px; gap:7px}
+    .ro{font-size:11px; padding:3px 7px}
+    .ro .k{font-size:10.5px}
+    .ro .v{font-size:11px}
+    .btn{font-size:11px; padding:7px 9px}
+    .slabel{display:none}
+    .panel{top:calc(max(14px,env(safe-area-inset-top)) + 54px); bottom:auto; right:8px; left:8px; width:auto}
+    .panel-body{max-height:30vh}
+    .chart-panel{left:8px; right:8px; width:auto; bottom:calc(max(14px,env(safe-area-inset-bottom)) + 150px); padding:7px 9px 5px}
+    #chart{height:74px}
+    .present{width:calc(100% - 16px); padding:10px 12px 12px}
+    .present .line{font-size:12.5px; min-height:3.6em}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div class="hud title" dir="ltr">
+  <div class="kicker">Electromagnetic Fields · Project 4</div>
+  <h1>Non-Contact Capacitive Liquid Level Sensor</h1>
+  <div class="sub">drag to orbit · scroll / pinch to zoom</div>
+</div>
+
+<aside class="hud panel" id="panel">
+  <button class="panel-toggle" id="panelToggle" type="button">
+    <span>إيه اللي بيحصل في المشهد؟</span><span class="chev">▾</span>
+  </button>
+  <div class="panel-body">
+    <h2>شرح الفكرة في سطرين</h2>
+    <p>الماء جوه برطمان <b>non-metallic</b> (بلاستيك أو زجاج)، وكل الـ <span class="en">electrodes</span> برة البرطمان، فمفيش أي تلامس مع الماء. الـ <span class="en">electric field</span> بيعدّي من خلال جدار البرطمان ويعمل <span class="en">capacitance</span> بين الـ <span class="en">transmit strip (TX)</span> وكل <span class="en">sense electrode</span>.</p>
+    <p>لما الماء يعلى بينهم، الـ <span class="en">effective permittivity</span> بتزيد (ε<sub>r</sub> للماء أعلى بكتير من الهوا)، فالـ <span class="en">capacitance</span> بتزيد. دايرة الـ <span class="en">detector</span> بتقارن القيمة بعتبة، وأول ما تعدّيها الـ <span class="en">LED</span> بتولّع.</p>
+    <svg class="flow" viewBox="0 0 356 54" role="img" aria-label="signal chain">
+      <defs>
+        <marker id="ar" markerWidth="7" markerHeight="7" refX="6.2" refY="3.5" orient="auto">
+          <path d="M0,0 L7,3.5 L0,7 Z" fill="#6f8cb5"/>
+        </marker>
+      </defs>
+      <g font-size="9.5" fill="#cfe0f7" font-family="Segoe UI, Arial, sans-serif" text-anchor="middle">
+        <rect x="1" y="13" width="66" height="27" rx="7" fill="rgba(90,176,255,.13)" stroke="rgba(140,190,255,.35)"/>
+        <text x="34" y="30">555 OSC</text>
+        <line x1="69" y1="26.5" x2="84" y2="26.5" stroke="#6f8cb5" stroke-width="1.2" marker-end="url(#ar)"/>
+        <rect x="87" y="13" width="66" height="27" rx="7" fill="rgba(184,117,47,.16)" stroke="rgba(220,160,90,.4)"/>
+        <text x="120" y="30">TX strip</text>
+        <line x1="155" y1="26.5" x2="170" y2="26.5" stroke="#6f8cb5" stroke-width="1.2" marker-end="url(#ar)"/>
+        <rect x="173" y="13" width="72" height="27" rx="7" fill="rgba(90,176,255,.13)" stroke="rgba(140,190,255,.35)"/>
+        <text x="209" y="30">C (L1/L2)</text>
+        <line x1="247" y1="26.5" x2="262" y2="26.5" stroke="#6f8cb5" stroke-width="1.2" marker-end="url(#ar)"/>
+        <rect x="265" y="13" width="90" height="27" rx="7" fill="rgba(53,224,122,.12)" stroke="rgba(90,220,140,.38)"/>
+        <text x="310" y="30">Detector → LED</text>
+      </g>
+    </svg>
+    <p><b>المستويات:</b> تحت <span class="en">L1</span> الاتنين مطفيين · بين <span class="en">L1</span> و<span class="en">L2</span> الأولى بس · فوق <span class="en">L2</span> الاتنين ولعين.</p>
+    <p class="note">الأرقام في الـ readout تقدير من موديل بسيط بنفس أرقام التقرير: <span class="en">A = 9 cm²</span> · <span class="en">d = 2 mm</span> · <span class="en">εr = 6</span> → من <span class="en">3.98 pF</span> جاف لحد <span class="en">23.9 pF</span> والماء مغطّي الـ electrode.</p>
+  </div>
+</aside>
+
+<div class="hud controls">
+  <div class="readouts">
+    <div class="ro"><span class="k">مستوى الماء</span><span class="v" id="lvl">35%</span></div>
+    <div class="ro"><span class="k">العمق</span><span class="v" id="lvlmm">94 mm</span></div>
+    <div class="ro"><span class="k">C(L1)</span><span class="v" id="c1">4.0 pF</span></div>
+    <div class="ro"><span class="k">C(L2)</span><span class="v" id="c2">4.0 pF</span></div>
+    <div class="ro"><i class="dot" id="dot1"></i><span class="k">LED 1</span><span class="v" id="led1">مطفي</span></div>
+    <div class="ro"><i class="dot" id="dot2"></i><span class="k">LED 2</span><span class="v" id="led2">مطفي</span></div>
+  </div>
+  <div class="slider-row">
+    <span class="slabel">water level</span>
+    <input id="slider" type="range" min="0" max="100" step="0.5" value="34" dir="ltr" aria-label="water level">
+    <button id="btnAuto" class="btn primary" type="button">▶ تعبئة تلقائية</button>
+    <button id="btnReset" class="btn" type="button">↺ إعادة الزاوية</button>
+    <button id="btnPres" class="btn" type="button">▶ عرض</button>
+  </div>
+</div>
+
+<div class="hud chart-panel">
+  <div class="chart-head">
+    <b>C vs level</b>
+    <span class="legend">
+      <span><i style="background:#35e07a"></i>C(L1)</span>
+      <span><i style="background:#ffb02e"></i>C(L2)</span>
+    </span>
+  </div>
+  <canvas id="chart"></canvas>
+</div>
+
+<div class="hud present" id="present">
+  <button class="close" id="btnPresClose" type="button">✕ خروج</button>
+  <div class="step" id="presStep">1 / 4</div>
+  <div class="line" id="presLine"></div>
+  <div class="bar"><i id="presBar"></i></div>
+</div>
+
+<div id="loader"><div class="spinner"></div><div>بجهّز المشهد…</div></div>
+<div id="fallback">المشهد محتاج نت أول مرة عشان يحمّل مكتبة الرسم (Three.js) من الـ CDN. جرّب تفتحه والموبايل أو اللابتوب متصل، أو شغّل الملف بعد ما تحمّل الصفحة مرة واحدة.</div>
+<script>
+  window.setTimeout(function(){
+    if(!window.__booted && !window.__started){ document.getElementById('fallback').classList.add('show'); }
+  }, 9000);
+</script>
+<script>
+  window.addEventListener('error', function (e) {
+    document.documentElement.setAttribute('data-error', String(e.message || 'error'));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    document.documentElement.setAttribute('data-error', 'promise: ' + String(e.reason));
+  });
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+window.__started = true;
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* ------------------------------------------------------------------ *
+ *  Project constants (match the report: A = 9 cm², d = 2 mm, εr = 6)
+ * ------------------------------------------------------------------ */
+const EPS0 = 8.854e-12, EPSR = 6, AREA = 9e-4, GAP = 2e-3;
+const C_DRY = EPS0 * AREA / GAP * 1e12;            // ≈ 3.98 pF
+const C_WET = EPS0 * EPSR * AREA / GAP * 1e12;     // ≈ 23.9 pF
+
+const LEVEL_MIN = 0.10, LEVEL_MAX = 2.58, WATER_BASE = 0.035;
+const L1_Y = 0.98, L2_Y = 2.06, PAD_H = 0.44;
+const JAR_R = 1.15;
+
+const params = new URLSearchParams(location.search);
+const STILL = params.get('still') === '1';
+const parsed = parseFloat(params.get('level'));
+const START_F = Number.isFinite(parsed) ? THREE.MathUtils.clamp(parsed, 0, 1) : 0.34;
+
+/* ------------------------------------------------------------------ *
+ *  Renderer / scene / camera
+ * ------------------------------------------------------------------ */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 120);
+const HOME_TARGET = new THREE.Vector3(0.85, 1.30, 0.40);
+const VIEW_DIR = new THREE.Vector3(0.52, 0.485, 0.84).normalize();
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.05).texture;
+pmrem.dispose();
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.075;
+controls.enablePan = false;
+controls.minDistance = 3.2;
+controls.maxDistance = 22;
+controls.minPolarAngle = 0.18;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.target.copy(HOME_TARGET);
+controls.rotateSpeed = 0.85;
+
+function frameScene() {
+  const aspect = window.innerWidth / window.innerHeight;
+  const vfov = THREE.MathUtils.degToRad(camera.fov);
+  const fitH = aspect < 1 ? 3.95 : 3.58;
+  const fitW = aspect < 1 ? 2.05 : 3.95;
+  const dV = fitH / Math.tan(vfov / 2);
+  const dH = fitW / (Math.tan(vfov / 2) * aspect);
+  const narrow = aspect < 1;
+  const d = Math.max(dV, dH) * (narrow ? 1.10 : 1.0);
+  const tgt = HOME_TARGET.clone();
+  if (narrow) tgt.y -= 0.52;   // lift the model above the bottom controls on a phone
+  camera.position.copy(tgt).add(VIEW_DIR.clone().multiplyScalar(d));
+  camera.lookAt(tgt);
+  controls.target.copy(tgt);
+  controls.update();
+  layoutLabels();
+  settleTo.copy(camera.position);
+  settleFrom.copy(controls.target).add(camera.position.clone().sub(controls.target).multiplyScalar(1.18));
+  settleFrom.y += 0.45;
+  settleT = STILL ? 1 : 0;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Lights
+ * ------------------------------------------------------------------ */
+scene.add(new THREE.HemisphereLight(0xbcd8ff, 0x18212f, 1.05));
+
+const key = new THREE.DirectionalLight(0xffffff, 2.7);
+key.position.set(5.4, 8.6, 6.2);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.near = 1;
+key.shadow.camera.far = 32;
+key.shadow.camera.left = -7; key.shadow.camera.right = 7;
+key.shadow.camera.top = 8; key.shadow.camera.bottom = -4;
+key.shadow.bias = -0.0007;
+key.shadow.normalBias = 0.02;
+key.shadow.radius = 3;
+scene.add(key);
+
+const fill = new THREE.DirectionalLight(0x9dc0ff, 0.95);
+fill.position.set(-7.5, 4.2, 3.5);
+scene.add(fill);
+
+const warm = new THREE.DirectionalLight(0xffd6ac, 0.85);
+warm.position.set(-4.5, 2.6, 4.5);
+scene.add(warm);
+
+const rim = new THREE.DirectionalLight(0xdfeaff, 1.6);
+rim.position.set(-2.5, 5.5, -8.5);
+scene.add(rim);
+
+// back light: makes the water read as water through the glass
+const back = new THREE.PointLight(0x7fd4ff, 30, 14, 2);
+back.position.set(-0.55, 1.75, -3.1);
+scene.add(back);
+
+/* ------------------------------------------------------------------ *
+ *  Small texture helpers
+ * ------------------------------------------------------------------ */
+function radialTexture(stops, size = 256) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  for (const [t, col] of stops) grd.addColorStop(t, col);
+  g.fillStyle = grd;
+  g.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const glowTex = radialTexture([[0, 'rgba(255,255,255,1)'], [0.22, 'rgba(255,255,255,0.85)'], [0.55, 'rgba(255,255,255,0.22)'], [1, 'rgba(255,255,255,0)']]);
+const haloTex = radialTexture([[0, 'rgba(120,180,240,0.85)'], [0.35, 'rgba(80,140,205,0.42)'], [0.7, 'rgba(45,85,140,0.14)'], [1, 'rgba(20,45,80,0)']], 512);
+const floorTex = radialTexture([[0, 'rgba(120,170,240,0.30)'], [0.5, 'rgba(80,130,210,0.13)'], [1, 'rgba(50,90,170,0)']]);
+
+/* ------------------------------------------------------------------ *
+ *  Floor + pedestal glow
+ * ------------------------------------------------------------------ */
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: 0x000000, opacity: 0.30 }));
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const halo = new THREE.Mesh(new THREE.PlaneGeometry(24, 15), new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, depthWrite: false }));
+halo.position.set(0.15, 4.2, -8.0);
+halo.scale.set(1.15, 1.15, 1);
+scene.add(halo);
+
+const pedestal = new THREE.Mesh(new THREE.CircleGeometry(3.4, 64), new THREE.MeshBasicMaterial({ map: floorTex, transparent: true, depthWrite: false }));
+pedestal.rotation.x = -Math.PI / 2;
+pedestal.position.y = 0.002;
+scene.add(pedestal);
+
+/* ------------------------------------------------------------------ *
+ *  Glass jar (lathe profile: flat base, straight wall, small rim)
+ * ------------------------------------------------------------------ */
+const profile = [
+  new THREE.Vector2(0.00, 0.00),
+  new THREE.Vector2(1.00, 0.00),
+  new THREE.Vector2(1.07, 0.06),
+  new THREE.Vector2(1.14, 0.42),
+  new THREE.Vector2(JAR_R, 1.60),
+  new THREE.Vector2(JAR_R, 2.74),
+  new THREE.Vector2(1.19, 2.92),
+  new THREE.Vector2(1.21, 3.00),
+  new THREE.Vector2(1.15, 3.03)
+];
+const jarMat = new THREE.MeshPhysicalMaterial({
+  color: 0xcfe8ff, metalness: 0.0, roughness: 0.045,
+  transparent: true, opacity: 0.095, side: THREE.DoubleSide, depthWrite: false,
+  clearcoat: 1.0, clearcoatRoughness: 0.03, ior: 1.5, envMapIntensity: 1.35
+});
+const jar = new THREE.Mesh(new THREE.LatheGeometry(profile, 96), jarMat);
+jar.rotation.y = Math.PI;
+scene.add(jar);
+
+/* ------------------------------------------------------------------ *
+ *  Water
+ * ------------------------------------------------------------------ */
+const waterGeo = new THREE.CylinderGeometry(1.10, 1.10, 1, 72, 1, false);
+waterGeo.translate(0, 0.5, 0);
+const waterMat = new THREE.MeshPhysicalMaterial({
+  color: 0x1e86c8, transparent: true, opacity: 0.52, roughness: 0.05, metalness: 0.0,
+  clearcoat: 1.0, clearcoatRoughness: 0.03, ior: 1.33, envMapIntensity: 1.6,
+  emissive: new THREE.Color(0x0d4a70), emissiveIntensity: 0.42
+});
+const water = new THREE.Mesh(waterGeo, waterMat);
+water.rotation.y = Math.PI;
+water.position.y = WATER_BASE;
+scene.add(water);
+
+const surfaceMat = new THREE.MeshPhysicalMaterial({
+  color: 0xa9dcff, transparent: true, opacity: 0.17, roughness: 0.02, metalness: 0.0,
+  clearcoat: 1.0, clearcoatRoughness: 0.01, envMapIntensity: 2.1,
+  emissive: new THREE.Color(0x0d3f5e), emissiveIntensity: 0.30
+});
+
+// ripples are displaced in the vertex shader so a phone keeps its frame rate
+const rippleUniform = { value: 0 };
+surfaceMat.onBeforeCompile = (shader) => {
+  shader.uniforms.uTime = rippleUniform;
+  shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace(
+    '#include <begin_vertex>',
+    `#include <begin_vertex>
+     float rr = length(position.xy);
+     float wv = sin(rr * 8.5 - uTime * 2.2) * 0.5 + sin(position.x * 6.0 + uTime * 1.6) * 0.5;
+     transformed.z += (0.55 + 0.45 * wv) * 0.010 * smoothstep(1.12, 0.15, rr);`
+  );
+};
+surfaceMat.customProgramCacheKey = () => 'water-ripple';
+
+// a disc with interior rings, so the ripple has vertices to move
+function radialDisc(r, rings, seg) {
+  const pos = [0, 0, 0];
+  const idx = [];
+  for (let i = 1; i <= rings; i++) {
+    const rr = (r * i) / rings;
+    for (let j = 0; j < seg; j++) {
+      const a = (j / seg) * Math.PI * 2;
+      pos.push(Math.cos(a) * rr, Math.sin(a) * rr, 0);
+    }
+  }
+  for (let j = 0; j < seg; j++) idx.push(0, 1 + j, 1 + ((j + 1) % seg));
+  for (let i = 1; i < rings; i++) {
+    const a0 = 1 + (i - 1) * seg;
+    const b0 = 1 + i * seg;
+    for (let j = 0; j < seg; j++) {
+      const j1 = (j + 1) % seg;
+      idx.push(a0 + j, b0 + j, b0 + j1);
+      idx.push(a0 + j, b0 + j1, a0 + j1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+const surface = new THREE.Mesh(radialDisc(1.10, 9, 64), surfaceMat);
+surface.rotation.x = -Math.PI / 2;
+scene.add(surface);
+
+const surfaceRim = new THREE.Mesh(
+  new THREE.TorusGeometry(1.10, 0.006, 6, 96),
+  new THREE.MeshBasicMaterial({ color: 0xa8e2ff, transparent: true, opacity: 0.5 })
+);
+surfaceRim.rotation.x = -Math.PI / 2;
+scene.add(surfaceRim);
+
+/* ------------------------------------------------------------------ *
+ *  Electrodes (thin curved strips hugging the outside of the jar)
+ * ------------------------------------------------------------------ */
+const copperMat = new THREE.MeshStandardMaterial({ color: 0xd99a5a, metalness: 0.80, roughness: 0.30, side: THREE.DoubleSide, envMapIntensity: 2.2 });
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xe0b45a, metalness: 0.9, roughness: 0.24, side: THREE.DoubleSide, envMapIntensity: 1.9 });
+
+function strip(radius, height, thetaCenter, thetaLen, y, mat) {
+  const geo = new THREE.CylinderGeometry(radius, radius, height, 64, 1, true, thetaCenter - thetaLen / 2, thetaLen);
+  const m = new THREE.Mesh(geo, mat);
+  m.position.y = y;
+  m.castShadow = true;
+  return m;
+}
+
+// transmit strip on -X
+const txStrip = strip(1.176, 2.30, Math.PI * 1.5, 0.95, 1.50, copperMat);
+scene.add(txStrip);
+
+// sense pads on +X
+const pad1 = strip(1.170, PAD_H, Math.PI * 0.5, 0.80, L1_Y, goldMat);
+const pad2 = strip(1.170, PAD_H, Math.PI * 0.5, 0.80, L2_Y, goldMat);
+scene.add(pad1, pad2);
+
+// dashed threshold lines at L1 / L2
+function dashedRing(y, hex) {
+  const count = 46;
+  const geo = new THREE.BoxGeometry(0.072, 0.007, 0.020);
+  const mat = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.92 });
+  const inst = new THREE.InstancedMesh(geo, mat, count);
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const one = new THREE.Vector3(1, 1, 1);
+  const pos = new THREE.Vector3();
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2;
+    e.set(0, -(a + Math.PI / 2), 0);
+    q.setFromEuler(e);
+    pos.set(Math.cos(a) * 1.205, y, Math.sin(a) * 1.205);
+    m4.compose(pos, q, one);
+    inst.setMatrixAt(i, m4);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  return inst;
+}
+scene.add(dashedRing(L1_Y, 0x35e07a), dashedRing(L2_Y, 0xffb02e));
+
+const rimRing = new THREE.Mesh(
+  new THREE.TorusGeometry(1.205, 0.012, 8, 120),
+  new THREE.MeshBasicMaterial({ color: 0xe6f6ff, transparent: true, opacity: 0.38 })
+);
+rimRing.rotation.x = -Math.PI / 2;
+rimRing.position.y = 3.0;
+scene.add(rimRing);
+
+/* ------------------------------------------------------------------ *
+ *  Electric field lines: TX -> each sense electrode
+ *  They fade in as the water climbs past that height.
+ * ------------------------------------------------------------------ */
+function makeFieldLines(padY, hex, seed) {
+  const out = [];
+  const N = 7;
+  for (let i = 0; i < N; i++) {
+    const u = (i + 0.5) / N;
+    const y = padY - PAD_H / 2 + u * PAD_H;
+    const bow = 0.30 + 0.06 * Math.sin(i * 1.7 + seed);
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-1.15, y, 0),
+      new THREE.Vector3(-0.62, y + 0.05, bow),
+      new THREE.Vector3(0.60, y + 0.05, -bow),
+      new THREE.Vector3(1.14, y, 0)
+    ]);
+    const geo = new THREE.TubeGeometry(curve, 40, 0.0085, 6, false);
+    const mat = new THREE.MeshBasicMaterial({
+      color: hex, transparent: true, opacity: 0,
+      depthWrite: false, depthTest: false, side: THREE.DoubleSide
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.userData.y = y;
+    m.visible = false;
+    m.renderOrder = 14;
+    scene.add(m);
+    out.push(m);
+  }
+  return out;
+}
+const field1 = makeFieldLines(L1_Y, 0x4cf08c, 0);
+const field2 = makeFieldLines(L2_Y, 0xffc247, 1.9);
+
+/* ------------------------------------------------------------------ *
+ *  Driver board + LEDs
+ * ------------------------------------------------------------------ */
+const board = new THREE.Group();
+board.position.set(1.20, 0, 0.95);
+board.rotation.y = -0.42;
+board.scale.setScalar(0.66);
+scene.add(board);
+
+const pcbMat = new THREE.MeshStandardMaterial({ color: 0x0f3a2c, roughness: 0.78, metalness: 0.14, envMapIntensity: 0.5 });
+const pcb = new THREE.Mesh(new THREE.BoxGeometry(2.70, 0.09, 1.70), pcbMat);
+pcb.position.y = 0.105;
+pcb.castShadow = true;
+pcb.receiveShadow = true;
+board.add(pcb);
+
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f1720, roughness: 0.6, metalness: 0.35 });
+[[-1.18, -0.68], [1.18, -0.68], [-1.18, 0.68], [1.18, 0.68]].forEach(([x, z]) => {
+  const s = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 12), darkMat);
+  s.position.set(x, 0.06, z);
+  s.castShadow = true;
+  board.add(s);
+});
+
+const chip = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.12, 0.44),
+  new THREE.MeshStandardMaterial({ color: 0x11161e, roughness: 0.48, metalness: 0.3 }));
+chip.position.set(-0.42, 0.21, 0.04);
+chip.castShadow = true;
+board.add(chip);
+
+const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.24, 20),
+  new THREE.MeshStandardMaterial({ color: 0xcfd6e0, roughness: 0.35, metalness: 0.55 }));
+cap.position.set(0.08, 0.27, 0.34);
+cap.castShadow = true;
+board.add(cap);
+
+const resMat = new THREE.MeshStandardMaterial({ color: 0xd9c9a4, roughness: 0.7, metalness: 0.05 });
+[[0.34, -0.44], [0.62, -0.44]].forEach(([x, z]) => {
+  const r = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.075, 0.075), resMat);
+  r.position.set(x, 0.19, z);
+  r.castShadow = true;
+  board.add(r);
+});
+
+function makeLED(hex, x, z) {
+  const grp = new THREE.Group();
+  grp.position.set(x, 0.225, z);
+  const onCol = new THREE.Color(hex);
+  const offCol = onCol.clone().multiplyScalar(0.12);          // dark, desaturated lens
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: offCol.clone(), emissive: onCol.clone(), emissiveIntensity: 0,
+    roughness: 0.68, metalness: 0.0, clearcoat: 0.15, clearcoatRoughness: 0.25,
+    transparent: false, opacity: 1, envMapIntensity: 0.55
+  });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.12, 22), mat);
+  body.position.y = 0.06;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.105, 22, 16, 0, Math.PI * 2, 0, Math.PI / 2), mat);
+  dome.position.y = 0.12;
+  grp.add(body, dome);
+
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x9aa6b4, roughness: 0.35, metalness: 0.85 });
+  [-0.05, 0.05].forEach((lx) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.10, 8), legMat);
+    leg.position.set(lx, -0.05, 0);
+    grp.add(leg);
+  });
+
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex, color: hex, transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, opacity: 0
+  }));
+  glow.scale.set(0.50, 0.50, 1);
+  glow.position.y = 0.14;
+  glow.visible = false;
+  grp.add(glow);
+
+  const light = new THREE.PointLight(hex, 0, 2.4, 2);
+  light.position.y = 0.18;
+  grp.add(light);
+
+  board.add(grp);
+  return { mat, glow, light, onCol, offCol };
+}
+const led1 = makeLED(0x35e07a, 0.98, 0.56);
+const led2 = makeLED(0xffb02e, 0.98, -0.56);
+
+// gold terminals along the edge facing the jar
+const termLocal = [
+  new THREE.Vector3(-1.16, 0.155, -0.74),
+  new THREE.Vector3(-0.72, 0.155, -0.74),
+  new THREE.Vector3(-0.28, 0.155, -0.74)
+];
+termLocal.forEach((v) => {
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.025, 0.13),
+    new THREE.MeshStandardMaterial({ color: 0xd9b45a, metalness: 0.95, roughness: 0.25 }));
+  pad.position.copy(v);
+  board.add(pad);
+});
+
+/* ------------------------------------------------------------------ *
+ *  Wires
+ * ------------------------------------------------------------------ */
+scene.updateMatrixWorld(true);
+const termWorld = termLocal.map((v) => board.localToWorld(v.clone()));
+
+function wire(points, hex) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+  const geo = new THREE.TubeGeometry(curve, 120, 0.019, 8, false);
+  const mat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.45, metalness: 0.15, envMapIntensity: 0.9 });
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = true;
+  return m;
+}
+
+scene.add(wire([
+  [-1.18, 0.52, 0.02], [-1.40, 0.38, 0.22], [-1.68, 0.10, 1.00], [-1.42, 0.05, 1.92],
+  [termWorld[0].x, 0.06, termWorld[0].z], [termWorld[0].x, termWorld[0].y, termWorld[0].z]
+], 0xe0503f));
+
+scene.add(wire([
+  [1.19, 0.98, 0.10], [1.36, 0.80, 0.22], [1.54, 0.09, 1.10], [1.30, 0.05, 2.00],
+  [termWorld[1].x, 0.06, termWorld[1].z], [termWorld[1].x, termWorld[1].y, termWorld[1].z]
+], 0x35e07a));
+
+scene.add(wire([
+  [1.19, 2.06, 0.10], [1.42, 1.66, 0.20], [1.68, 0.10, 1.24], [1.52, 0.05, 2.10],
+  [termWorld[2].x, 0.06, termWorld[2].z], [termWorld[2].x, termWorld[2].y, termWorld[2].z]
+], 0xffb02e));
+
+/* ------------------------------------------------------------------ *
+ *  Labels (canvas sprites, always facing the camera)
+ * ------------------------------------------------------------------ */
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+function makeLabel(text, opts = {}) {
+  const accent = opts.accent || '#8fd0ff';
+  const fontPx = 46, pad = 16, dotR = 5;
+  const dpr = 2;
+  const c = document.createElement('canvas');
+  let g = c.getContext('2d');
+  const font = '600 ' + fontPx + 'px "Segoe UI", system-ui, Arial, sans-serif';
+  g.font = font;
+  const textW = Math.ceil(g.measureText(text).width);
+  const w = textW + 34 + 26 + pad;
+  const h = fontPx + pad * 2;
+  c.width = Math.round(w * dpr);
+  c.height = Math.round(h * dpr);
+  g = c.getContext('2d');
+  g.scale(dpr, dpr);
+  g.font = font;
+  roundRect(g, 1, 1, w - 2, h - 2, 13);
+  g.fillStyle = 'rgba(8,14,24,0.84)';
+  g.fill();
+  g.strokeStyle = 'rgba(150,200,255,0.34)';
+  g.lineWidth = 1.6;
+  g.stroke();
+  g.beginPath();
+  g.arc(pad + 2, h / 2, dotR, 0, Math.PI * 2);
+  g.fillStyle = accent;
+  g.fill();
+  g.fillStyle = '#eef6ff';
+  g.textBaseline = 'middle';
+  g.fillText(text, pad + 18, h / 2 + 1);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+  const height = opts.size || 0.245;
+  sprite.scale.set(height * (w / h), height, 1);
+  sprite.renderOrder = 20;
+  return sprite;
+}
+
+const labels = [];
+function addLabel(text, pos, opts) {
+  const s = makeLabel(text, opts);
+  s.position.set(pos[0], pos[1], pos[2]);
+  scene.add(s);
+  labels.push({ sprite: s, pos: pos.slice(), scale: s.scale.clone() });
+  return s;
+}
+
+// on a portrait phone the frame is narrow: pull labels toward the jar and shrink them a little
+function layoutLabels() {
+  const narrow = window.innerWidth / window.innerHeight < 1;
+  const fx = narrow ? 0.60 : 1.0;
+  const fs = narrow ? 0.76 : 1.0;
+  for (const l of labels) {
+    l.sprite.position.set(l.pos[0] * fx, l.pos[1], l.pos[2] * fx);
+    l.sprite.scale.set(l.scale.x * fs, l.scale.y * fs, 1);
+  }
+}
+
+addLabel('TX strip (transmit)', [-2.02, 1.66, 0.14], { accent: '#e0503f', size: 0.195 });
+addLabel('Sense L1 (low)', [1.92, 0.98, 0.05], { accent: '#35e07a', size: 0.195 });
+addLabel('Sense L2 (high)', [1.92, 2.06, 0.05], { accent: '#ffb02e', size: 0.195 });
+addLabel('Water', [0.02, 0.56, 1.52], { accent: '#5ab0ff', size: 0.19 });
+addLabel('Glass jar (non-metallic)', [0.0, 3.62, 0.0], { accent: '#cfe9ff', size: 0.20 });
+
+const ledWorld1 = board.localToWorld(new THREE.Vector3(0.98, 0.28, 0.56));
+const ledWorld2 = board.localToWorld(new THREE.Vector3(0.98, 0.28, -0.56));
+addLabel('LED 1 (L1)', [ledWorld1.x + 0.06, ledWorld1.y + 0.62, ledWorld1.z + 0.06], { accent: '#35e07a', size: 0.165 });
+addLabel('LED 2 (L2)', [ledWorld2.x + 0.06, ledWorld2.y + 0.62, ledWorld2.z - 0.10], { accent: '#ffb02e', size: 0.165 });
+
+/* ------------------------------------------------------------------ *
+ *  State
+ * ------------------------------------------------------------------ */
+const slider = document.getElementById('slider');
+const btnAuto = document.getElementById('btnAuto');
+const btnReset = document.getElementById('btnReset');
+const btnPres = document.getElementById('btnPres');
+const elLvl = document.getElementById('lvl');
+const elLvlMm = document.getElementById('lvlmm');
+const elC1 = document.getElementById('c1');
+const elC2 = document.getElementById('c2');
+const elLed1 = document.getElementById('led1');
+const elLed2 = document.getElementById('led2');
+const dot1 = document.getElementById('dot1');
+const dot2 = document.getElementById('dot2');
+const panel = document.getElementById('panel');
+const chart = document.getElementById('chart');
+const cctx = chart.getContext('2d');
+const presentEl = document.getElementById('present');
+const presStep = document.getElementById('presStep');
+const presLine = document.getElementById('presLine');
+const presBar = document.getElementById('presBar');
+
+const MM_PER_UNIT = 100;
+const F_L1 = (L1_Y - LEVEL_MIN) / (LEVEL_MAX - LEVEL_MIN);
+const F_L2 = (L2_Y - LEVEL_MIN) / (LEVEL_MAX - LEVEL_MIN);
+
+let levelF = START_F;
+let targetF = START_F;
+let chartProg = START_F;
+let auto = false, autoDir = 1;
+let led1v = 0, led2v = 0, led1p = 0, led2p = 0;
+
+let settleT = 1;
+const settleFrom = new THREE.Vector3();
+const settleTo = new THREE.Vector3();
+
+const levelWorld = (v) => LEVEL_MIN + v * (LEVEL_MAX - LEVEL_MIN);
+const damp = (cur, tgt, dt, rate) => cur + (tgt - cur) * (1 - Math.exp(-rate * dt));
+const capAt = (h, padY) => C_DRY + (C_WET - C_DRY) * THREE.MathUtils.clamp((h - (padY - PAD_H / 2)) / PAD_H, 0, 1);
+
+function paintSlider() {
+  slider.value = String(levelF * 100);
+  slider.style.setProperty('--p', (levelF * 100).toFixed(2) + '%');
+}
+function syncAutoLabel() {
+  if (auto) btnAuto.textContent = '⏸ وقّف';
+  else if (targetF > 0.985) btnAuto.textContent = '↻ تفريغ';
+  else btnAuto.textContent = '▶ تعبئة تلقائية';
+}
+
+slider.addEventListener('input', () => {
+  targetF = THREE.MathUtils.clamp(parseFloat(slider.value) / 100, 0, 1);
+  auto = false;
+  syncAutoLabel();
+});
+
+btnAuto.addEventListener('click', () => {
+  if (auto) { auto = false; }
+  else { autoDir = targetF > 0.985 ? -1 : 1; auto = true; }
+  syncAutoLabel();
+});
+
+btnReset.addEventListener('click', () => frameScene());
+
+if (window.innerWidth <= 900) panel.classList.add('closed');
+document.getElementById('panelToggle').addEventListener('click', () => panel.classList.toggle('closed'));
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && pres.on) { presStop(); return; }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { targetF = THREE.MathUtils.clamp(targetF + 0.02, 0, 1); auto = false; syncAutoLabel(); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { targetF = THREE.MathUtils.clamp(targetF - 0.02, 0, 1); auto = false; syncAutoLabel(); }
+});
+
+/* ------------------------------------------------------------------ *
+ *  C vs level chart
+ * ------------------------------------------------------------------ */
+function sizeChart() {
+  const r = chart.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  chart.width = Math.round(r.width * dpr);
+  chart.height = Math.round(r.height * dpr);
+  cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  chart._w = r.width;
+  chart._h = r.height;
+}
+
+function drawChart(prog) {
+  const w = chart._w, hh = chart._h;
+  if (!w || !hh) return;
+  const padL = 21, padR = 8, padT = 8, padB = 12;
+  const x0 = padL, x1 = w - padR, y0 = padT, y1 = hh - padB;
+  const X = (f) => x0 + f * (x1 - x0);
+  const Y = (c) => y1 - ((c - 4) / 20) * (y1 - y0);
+
+  cctx.clearRect(0, 0, w, hh);
+  cctx.strokeStyle = 'rgba(140,190,255,0.12)';
+  cctx.lineWidth = 1;
+  [4, 14, 24].forEach((c) => {
+    cctx.beginPath(); cctx.moveTo(x0, Y(c)); cctx.lineTo(x1, Y(c)); cctx.stroke();
+  });
+
+  cctx.fillStyle = 'rgba(157,178,207,0.8)';
+  cctx.font = '9px ui-monospace, SFMono-Regular, Menlo, monospace';
+  cctx.textAlign = 'right'; cctx.textBaseline = 'middle';
+  cctx.fillText('24', x0 - 4, Y(24));
+  cctx.fillText('4', x0 - 4, Y(4));
+  cctx.textAlign = 'center'; cctx.textBaseline = 'top';
+  cctx.fillText('0', x0, y1 + 3);
+  cctx.fillText('100%', x1, y1 + 3);
+
+  [[F_L1, '#35e07a'], [F_L2, '#ffb02e']].forEach(([fx, col]) => {
+    cctx.strokeStyle = col + '3d';
+    cctx.setLineDash([2, 3]);
+    cctx.beginPath(); cctx.moveTo(X(fx), y0); cctx.lineTo(X(fx), y1); cctx.stroke();
+    cctx.setLineDash([]);
+  });
+
+  const curve = (padY, col) => {
+    cctx.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const f = i / 48;
+      const c = capAt(levelWorld(f), padY);
+      if (i === 0) cctx.moveTo(X(f), Y(c)); else cctx.lineTo(X(f), Y(c));
+    }
+    cctx.strokeStyle = col + '26';
+    cctx.lineWidth = 1.3;
+    cctx.stroke();
+
+    if (prog > 0.004) {
+      const n = Math.max(2, Math.round(prog * 64));
+      cctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const f = (i / n) * prog;
+        const c = capAt(levelWorld(f), padY);
+        if (i === 0) cctx.moveTo(X(f), Y(c)); else cctx.lineTo(X(f), Y(c));
+      }
+      cctx.strokeStyle = col;
+      cctx.lineWidth = 2;
+      cctx.lineJoin = 'round';
+      cctx.lineCap = 'round';
+      cctx.stroke();
+    }
+
+    const cNow = capAt(levelWorld(prog), padY);
+    cctx.beginPath();
+    cctx.arc(X(prog), Y(cNow), 4.6, 0, Math.PI * 2);
+    cctx.fillStyle = 'rgba(8,14,24,0.92)';
+    cctx.fill();
+    cctx.beginPath();
+    cctx.arc(X(prog), Y(cNow), 2.9, 0, Math.PI * 2);
+    cctx.fillStyle = col;
+    cctx.shadowColor = col;
+    cctx.shadowBlur = 9;
+    cctx.fill();
+    cctx.shadowBlur = 0;
+  };
+  curve(L1_Y, '#35e07a');
+  curve(L2_Y, '#ffb02e');
+}
+
+/* ------------------------------------------------------------------ *
+ *  Presentation mode
+ * ------------------------------------------------------------------ */
+const SEQ = [
+  { kind: 'level', to: 0.03, dur: 1.7, step: '1 / 4', line: 'بنبدأ والبرطمان فاضي: مفيش ماء بين الـ electrodes.' },
+  { kind: 'hold', dur: 2.4, step: '1 / 4', line: 'تحت L1: الـ capacitance حوالي 4 pF بس، والـ LEDs الاتنين مطفيين.' },
+  { kind: 'level', to: F_L1 + 0.03, dur: 2.4, step: '2 / 4', line: 'بنزوّد الماء… كل جزء من الـ electrode بيتغطى بيفيد الـ capacitance.' },
+  { kind: 'hold', dur: 2.9, step: '2 / 4', line: 'الماء عدّى L1 → capacitance L1 طلعت → الـ detector ولّع LED 1.' },
+  { kind: 'level', to: F_L2 + 0.03, dur: 2.6, step: '3 / 4', line: 'بنكمّل طالعين ناحية L2…' },
+  { kind: 'hold', dur: 3.0, step: '3 / 4', line: 'L2 اتغطّى كمان → LED 2 ولّع، والاتنين بقوا شغالين.' },
+  { kind: 'level', to: 0.97, dur: 1.6, step: '4 / 4', line: 'والماء قرب يكمّل البرطمان…' },
+  { kind: 'hold', dur: 7.5, step: '4 / 4', line: 'الخلاصة: الماء بيغيّر الـ capacitance بين TX وكل sense electrode، والدايرة بتحوّل التغيير ده لإشارة بتشغّل الـ LEDs — من غير أي تلامس مع الماء.' }
+];
+const SEQ_TOTAL = SEQ.reduce((a, b) => a + b.dur, 0);
+const pres = { on: false, i: 0, t: 0 };
+
+function presApply(i) {
+  const s = SEQ[i];
+  if (!s) return;
+  if (s.kind === 'level') targetF = s.to;
+  presStep.textContent = s.step || '';
+  presLine.textContent = s.line || '';
+}
+
+function presStart() {
+  pres.on = true; pres.i = 0; pres.t = 0;
+  document.body.classList.add('presenting');
+  presentEl.classList.add('show');
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.30;
+  auto = false;
+  syncAutoLabel();
+  presApply(0);
+}
+
+function presStop() {
+  pres.on = false;
+  document.body.classList.remove('presenting');
+  presentEl.classList.remove('show');
+  controls.autoRotate = false;
+}
+
+btnPres.addEventListener('click', () => { if (pres.on) presStop(); else presStart(); });
+document.getElementById('btnPresClose').addEventListener('click', (e) => { e.stopPropagation(); presStop(); });
+
+/* ------------------------------------------------------------------ *
+ *  Frame loop
+ * ------------------------------------------------------------------ */
+const clock = new THREE.Clock();
+let frames = 0;
+
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  if (pres.on && !STILL) {
+    pres.t += dt;
+    const step = SEQ[pres.i];
+    if (step && pres.t >= step.dur) {
+      if (pres.i < SEQ.length - 1) { pres.i++; pres.t = 0; presApply(pres.i); }
+      else { pres.t = step.dur; }
+    }
+    let done = 0;
+    for (let k = 0; k < pres.i; k++) done += SEQ[k].dur;
+    done += Math.min(pres.t, SEQ[pres.i] ? SEQ[pres.i].dur : 0);
+    presBar.style.width = Math.min(100, (done / SEQ_TOTAL) * 100).toFixed(1) + '%';
+  }
+
+  if (auto) {
+    targetF += autoDir * 0.17 * dt;
+    if (targetF >= 1) { targetF = 1; auto = false; }
+    if (targetF <= 0) { targetF = 0; auto = false; }
+    syncAutoLabel();
+  }
+
+  levelF = STILL ? targetF : damp(levelF, targetF, dt, 5.2);
+  chartProg = STILL ? targetF : damp(chartProg, levelF, dt, 7.5);
+  if (auto || pres.on) paintSlider();
+
+  const h = levelWorld(levelF);
+
+  water.scale.y = h;
+  const surfY = WATER_BASE + h + 0.004;
+  surface.position.y = surfY;
+  surfaceRim.position.y = surfY + 0.004;
+  rippleUniform.value = t;
+
+  const t1 = h >= L1_Y ? 1 : 0;
+  const t2 = h >= L2_Y ? 1 : 0;
+  if (!STILL) {
+    if (t1 && led1v < 0.06) led1p = 1;
+    if (t2 && led2v < 0.06) led2p = 1;
+  }
+  const k = STILL ? 1 : Math.min(1, dt * 7);
+  led1v += (t1 - led1v) * k;
+  led2v += (t2 - led2v) * k;
+  led1p = Math.max(0, led1p - dt * 1.6);
+  led2p = Math.max(0, led2p - dt * 1.6);
+
+  [led1, led2].forEach((led, i) => {
+    const v = i === 0 ? led1v : led2v;
+    const p = i === 0 ? led1p : led2p;
+    const e = Math.pow(v, 0.85);
+    led.mat.color.copy(led.offCol).lerp(led.onCol, Math.min(1, e + p * 0.25));
+    led.mat.emissiveIntensity = e * 1.9 + p * 1.1;
+    led.mat.roughness = 0.68 - e * 0.45;
+    led.mat.clearcoat = 0.15 + e * 0.85;
+    led.mat.envMapIntensity = 0.55 + e * 0.5;
+    led.glow.material.opacity = Math.min(1, e * 0.70 + p * 0.30);
+    led.glow.visible = v > 0.01 || p > 0.01;
+    led.glow.scale.setScalar(0.50 + e * 0.42 + p * 0.40);
+    led.light.intensity = e * 2.4 + p * 1.8;
+  });
+
+  const updateField = (lines, phase) => {
+    for (const m of lines) {
+      const y = m.userData.y;
+      const cov = THREE.MathUtils.clamp((h - (y - 0.13)) / 0.26, 0, 1);
+      const pulse = 0.82 + 0.18 * Math.sin(t * 1.9 + y * 3.2 + phase);
+      m.material.opacity = cov * 0.85 * pulse;
+      m.visible = cov > 0.02;
+    }
+  };
+  updateField(field1, 0);
+  updateField(field2, 1.4);
+
+  if (frames % 2 === 0) {
+    const c1 = capAt(h, L1_Y), c2 = capAt(h, L2_Y);
+    elLvl.textContent = Math.round(levelF * 100) + '%';
+    elLvlMm.textContent = Math.round(h * MM_PER_UNIT) + ' mm';
+    elC1.textContent = c1.toFixed(1) + ' pF';
+    elC2.textContent = c2.toFixed(1) + ' pF';
+    elLed1.textContent = t1 ? 'شغّال' : 'مطفي';
+    elLed2.textContent = t2 ? 'شغّال' : 'مطفي';
+    elLed1.classList.toggle('on', !!t1);
+    elLed2.classList.toggle('on', !!t2);
+    dot1.classList.toggle('on1', !!t1);
+    dot2.classList.toggle('on2', !!t2);
+    drawChart(chartProg);
+  }
+
+  if (settleT < 1) {
+    settleT = Math.min(1, settleT + dt / 1.5);
+    const e = 1 - Math.pow(1 - settleT, 3);
+    camera.position.lerpVectors(settleFrom, settleTo, e);
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+
+  frames++;
+  if (frames === 2) {
+    if (STILL) document.getElementById('loader').remove();
+    else document.getElementById('loader').classList.add('hide');
+    window.__booted = true;
+    document.documentElement.setAttribute('data-ready', '1');
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ *  Resize
+ * ------------------------------------------------------------------ */
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  if (!resizeTimer) {
+    resizeTimer = window.setTimeout(() => { resizeTimer = null; sizeChart(); }, 200);
+  }
+});
+
+sizeChart();
+frameScene();
+paintSlider();
+syncAutoLabel();
+
+if (STILL && params.get('pres') === '1') {
+  const idx = Math.min(Math.max(parseInt(params.get('i') || '3', 10) || 0, 0), SEQ.length - 1);
+  presStart();
+  pres.i = idx;
+  pres.t = 0;
+  presApply(idx);
+  const stepName = SEQ[idx].step;
+  targetF = levelF = chartProg = (stepName === '1 / 4' ? 0.04 : stepName === '2 / 4' ? F_L1 + 0.03 : stepName === '3 / 4' ? F_L2 + 0.03 : 0.97);
+  presBar.style.width = '64%';
+}
+
+renderer.setAnimationLoop(animate);
+</script>
+</body>
+</html>
